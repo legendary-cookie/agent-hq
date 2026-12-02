@@ -473,12 +473,15 @@ class Router:
         self.pve, self.clock = pve, clock
         self._lock = threading.Lock()
         self._snapshot, self._error = None, None
+        self.on_change = None
 
     def refresh(self):
         out = self.pve.run(['python3', '-c', SCRIPT], timeout=300, stdin=INNER)
         snapshot = summarize_all(json.loads(out.strip().splitlines()[-1]), self.clock())
         with self._lock:
             self._snapshot, self._error = snapshot, None
+        if self.on_change:
+            self.on_change({"kind": "router"})
         return snapshot
 
     def snapshot(self):

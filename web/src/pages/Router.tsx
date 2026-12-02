@@ -353,7 +353,7 @@ function Setting({ label, value }: { label: string; value: unknown }) {
 }
 
 export function RouterPage() {
-  const { data, error, reload } = useApi<RouterData>('/api/router');
+  const { data, error, reload } = useApi<RouterData>('/api/router', { snapshot: 'router' });
   const [graphs, setGraphs] = useGraphs('router');
   const now = Date.now() / 1000;
   const snap = data?.snapshot;

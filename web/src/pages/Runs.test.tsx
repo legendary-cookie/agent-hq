@@ -41,7 +41,7 @@ it('merge conflict message', async () => {
 it('live run event refreshes row', async () => {
   let listener: (() => void) | undefined;
   let status = 'running';
-  vi.stubGlobal('EventSource', class { addEventListener(_name: string, cb: () => void) { listener = cb; } close() {} });
+  vi.stubGlobal('EventSource', class { addEventListener(name: string, cb: () => void) { if (name === 'changed') listener = cb; } close() {} });
   vi.stubGlobal('fetch', vi.fn().mockImplementation(async (path: string) => ({ ok: true, json: async () => path === '/api/runs' ? [{ ...item, status }] : [] })));
   render(<Runs />);
   await screen.findByRole('button', { name: 'running' });

@@ -1,6 +1,8 @@
 import { api } from './client';
 
 const subscribers = new Set<() => void>();
+/** Pages that also want the 30 s Proxmox or 9router refresh ("infra", "router"), which other pages skip. */
+const snapshotSubscribers = new Map<() => void, string>();
 let source: EventSource | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let debounce: ReturnType<typeof setTimeout> | undefined;
@@ -24,6 +26,12 @@ function connect() {
     changeCounter++;
     clearTimeout(debounce);
     debounce = setTimeout(notify, 1000);
+  });
+  connection.addEventListener('snapshot', (event: Event) => {
+    if (source !== connection) return;
+    let kind = '';
+    try { kind = String(JSON.parse((event as MessageEvent).data ?? '{}').kind ?? ''); } catch { /* ignore a bad notice */ }
+    snapshotSubscribers.forEach((wanted, subscriber) => { if (wanted === kind) subscriber(); });
   });
   connection.onopen = () => {
     if (source !== connection) return;
@@ -59,9 +67,10 @@ function onVisibility() {
   }
 }
 
-export function subscribeChanges(onChange: () => void): () => void {
+export function subscribeChanges(onChange: () => void, snapshot?: 'infra' | 'router'): () => void {
   const subscriber = () => onChange();
   subscribers.add(subscriber);
+  if (snapshot) snapshotSubscribers.set(subscriber, snapshot);
   if (!visibilityBound && typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', onVisibility);
     visibilityBound = true;
@@ -69,6 +78,7 @@ export function subscribeChanges(onChange: () => void): () => void {
   if (subscribers.size === 1 && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) connect();
   return () => {
     subscribers.delete(subscriber);
+    snapshotSubscribers.delete(subscriber);
     if (subscribers.size === 0) {
       source?.close();
       source = undefined;

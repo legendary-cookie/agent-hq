@@ -13,7 +13,7 @@ import time
 
 from .control.pve import EXCLUDED, ControlError
 
-REFRESH_S = 60
+REFRESH_S = 30  # light pass (host, guests, storage); backups stay on BACKUPS_EVERY_S
 BACKUPS_EVERY_S = 600
 RRD_CELLS = 48  # 24 hours in 30-minute cells
 
@@ -229,6 +229,7 @@ class Infra:
         self._snapshot = None
         self._backups = {}
         self._error = None
+        self.on_change = None  # called after each refresh, so open pages update without waiting for agent data
 
     def refresh(self):
         now = self.clock()
@@ -240,6 +241,8 @@ class Infra:
         snapshot = summarize(raw, self.agents(), now, self._backups)
         with self._lock:
             self._snapshot, self._error = snapshot, None
+        if self.on_change:
+            self.on_change({'kind': 'infra'})
         return snapshot
 
     def snapshot(self):

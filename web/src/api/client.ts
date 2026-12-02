@@ -57,8 +57,11 @@ export function useApi<T>(
   path: string | null,
   {
     live = true,
+    snapshot,
   }: {
     live?: boolean;
+    /** Also reload on the 30 s Proxmox ("infra") or 9router ("router") refresh. */
+    snapshot?: 'infra' | 'router';
   } = {},
 ): {
   data: T | null;
@@ -97,7 +100,7 @@ export function useApi<T>(
       active = false;
     };
   }, [path, revision]);
-  useEffect(() => (path && live ? subscribeChanges(reload) : undefined), [path, live, reload]);
+  useEffect(() => (path && live ? subscribeChanges(reload, snapshot) : undefined), [path, live, reload, snapshot]);
   return { data, error, loading, reload };
 }
 

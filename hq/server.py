@@ -136,10 +136,8 @@ def make_server(store,collector,cfg,config_dir,port=7420,static_dir=None,token: 
         labels = load_fleet(config_dir).get('agents', {})
         return {found['vmid']: {'host': name, 'label': (labels.get(name) or {}).get('label') or name} for name, found in pve.agents.items()}
     infra = Infra(pve, infra_agents)
-    start_worker(infra.run)
     router = Router(pve)  # 9router on its own container, read-only
     router_keys = KeyAssignments(store.path.parent / 'router-keys.json')
-    start_worker(router.run)
     watchman = Watchman(alert_settings, pve, control, office_now, brand=lambda: load_fleet(config_dir).get('brand') or 'Agent HQ', hands_off=hands_off,
                         infra=lambda: infra.snapshot()[0], router=lambda: router.snapshot()[0])
     start_worker(watchman.run)
@@ -190,6 +188,10 @@ def make_server(store,collector,cfg,config_dir,port=7420,static_dir=None,token: 
             for q in listeners: q.put(event if event is not None else time.time())
     if run_service is not None: run_service.on_event = changed
     collector.on_change(changed)
+    infra.on_change = changed
+    router.on_change = changed
+    start_worker(infra.run)
+    start_worker(router.run)
     from .adapters.importer import ImporterAdapter, install
     if not any(a.name == 'importer' for a in collector.adapters):
         collector.adapters.append(ImporterAdapter(store.path.parent / 'tools'))
@@ -288,7 +290,8 @@ def make_server(store,collector,cfg,config_dir,port=7420,static_dir=None,token: 
                         while True:
                             try:
                                 event=q.get(timeout=15)
-                                msg=f'event: changed\ndata: {json.dumps(event if isinstance(event, dict) else {"ts":event})}\n\n'
+                                name = 'snapshot' if isinstance(event, dict) and event.get('kind') in ('router', 'infra') else 'changed'
+                                msg=f'event: {name}\ndata: {json.dumps(event if isinstance(event, dict) else {"ts":event})}\n\n'
                             except queue.Empty: msg=': ping\n\n'
                             self.wfile.write(msg.encode()); self.wfile.flush()
                     except (BrokenPipeError,ConnectionResetError,TimeoutError): pass

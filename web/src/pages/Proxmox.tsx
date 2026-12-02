@@ -64,7 +64,7 @@ type Show = 'all' | 'agents' | 'other' | 'stopped';
 type Sort = 'id' | 'mem' | 'cpu' | 'disk' | 'uptime' | 'backup';
 
 export function Proxmox() {
-  const { data, error } = useApi<InfraData>('/api/infra');
+  const { data, error } = useApi<InfraData>('/api/infra', { snapshot: 'infra' });
   const [graphs, setGraphs] = useGraphs('proxmox');
   const [show, setShow] = useState<Show>('all');
   const [sort, setSort] = useState<Sort>('id');

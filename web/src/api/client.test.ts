@@ -149,8 +149,8 @@ it('refresh after change does not reuse in-flight request', async () => {
   vi.stubGlobal(
     'EventSource',
     class {
-      addEventListener(_: string, cb: () => void) {
-        changed = cb;
+      addEventListener(kind: string, cb: () => void) {
+        if (kind === 'changed') changed = cb;
       }
       close() {}
     },

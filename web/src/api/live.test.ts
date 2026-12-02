@@ -4,11 +4,11 @@ class MockSource {
   static instances: MockSource[] = [];
   onopen: (() => void) | null = null;
   onerror: (() => void) | null = null;
-  listeners: Record<string, () => void> = {};
+  listeners: Record<string, (event?: { data: string }) => void> = {};
   constructor(public url: string) {
     MockSource.instances.push(this);
   }
-  addEventListener(k: string, f: () => void) {
+  addEventListener(k: string, f: (event?: { data: string }) => void) {
     this.listeners[k] = f;
   }
   close() {}
@@ -43,6 +43,20 @@ it('reconnects SSE and refetches', () => {
   MockSource.instances[1].onopen!();
   expect(cb).toHaveBeenCalledTimes(1);
   stop();
+});
+it('a Proxmox or 9router refresh reaches only the pages that asked for it', () => {
+  const page = vi.fn();
+  const router = vi.fn();
+  const stopPage = subscribeChanges(page);
+  const stopRouter = subscribeChanges(router, 'router');
+  const source = MockSource.instances[0];
+  source.listeners.snapshot({ data: JSON.stringify({ kind: 'router' }) });
+  source.listeners.snapshot({ data: JSON.stringify({ kind: 'infra' }) });
+  vi.advanceTimersByTime(2000);
+  expect(router).toHaveBeenCalledTimes(1);
+  expect(page).not.toHaveBeenCalled();
+  stopPage();
+  stopRouter();
 });
 it('multiple subscribers share one EventSource', () => {
   const first = vi.fn();
